@@ -1,11 +1,10 @@
 import { useMemo, useState } from "react";
-import { Button, Form, Input, Modal, Pagination, Select, Table } from "antd";
+import { Button, Form, Input, Modal, Pagination, Select, Table, Popconfirm } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { v4 as uuidv4 } from "uuid";
 
 type CategoryStatus = "active" | "inactive";
-
-type CategoryRow = {
+type Category = {
   id: string;
   name: string;
   description: string;
@@ -13,21 +12,22 @@ type CategoryRow = {
 };
 
 export default function Categories() {
-  const [rows, setRows] = useState<CategoryRow[]>([]);
+  const [rows, setRows] = useState<Category[]>([]);
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<CategoryStatus | "">("");
+  const [statusFilter, setStatusFilter] = useState<CategoryStatus | "all">("all");
   const [page, setPage] = useState(1);
   const pageSize = 5;
-
   const [open, setOpen] = useState(false);
-  const [editing, setEditing] = useState<CategoryRow | null>(null);
+  const [editing, setEditing] = useState<Category | null>(null);
 
   const filtered = useMemo(() => {
     return rows
       .filter((r) =>
         search ? r.name.toLowerCase().includes(search.toLowerCase()) : true
       )
-      .filter((r) => (statusFilter ? r.status === statusFilter : true));
+      .filter((r) =>
+        statusFilter === "all" ? true : r.status === statusFilter
+      );
   }, [rows, search, statusFilter]);
 
   const paged = useMemo(() => {
@@ -35,7 +35,7 @@ export default function Categories() {
     return filtered.slice(start, start + pageSize);
   }, [filtered, page]);
 
-  const columns: ColumnsType<CategoryRow> = [
+  const columns: ColumnsType<Category> = [
     { title: "Tên", dataIndex: "name", key: "name" },
     { title: "Mô tả", dataIndex: "description", key: "description" },
     {
@@ -54,9 +54,14 @@ export default function Categories() {
           <Button size="small" type="primary" onClick={() => onEdit(record)}>
             Sửa
           </Button>
-          <Button size="small" danger onClick={() => onDelete(record.id)}>
-            Xóa
-          </Button>
+          <Popconfirm
+            title="Bạn có chắc muốn xóa?"
+            onConfirm={() => onDelete(record.id)}
+          >
+            <Button size="small" danger>
+              Xóa
+            </Button>
+          </Popconfirm>
         </div>
       ),
     },
@@ -67,7 +72,7 @@ export default function Categories() {
     setOpen(true);
   }
 
-  function onEdit(row: CategoryRow) {
+  function onEdit(row: Category) {
     setEditing(row);
     setOpen(true);
   }
@@ -83,7 +88,7 @@ export default function Categories() {
   }
 
   function onSubmit(values: CategoryFormValues) {
-    const next: CategoryRow = {
+    const next: Category = {
       id: editing?.id ?? uuidv4(),
       name: values.name,
       description: values.description || "",
@@ -93,6 +98,7 @@ export default function Categories() {
       if (editing) return prev.map((r) => (r.id === editing.id ? next : r));
       return [...prev, next];
     });
+    setPage(1); 
     setOpen(false);
   }
 
@@ -109,9 +115,8 @@ export default function Categories() {
         <Select
           placeholder="Trạng thái"
           style={{ width: "200px" }}
-          allowClear
-          value={statusFilter || undefined}
-          onChange={(v) => setStatusFilter((v as CategoryStatus) || "")}
+          value={statusFilter}
+          onChange={(v) => setStatusFilter(v as CategoryStatus | "all")}
           options={[
             { value: "all", label: "Tất cả" },
             { value: "active", label: "Hoạt động" },

@@ -8,9 +8,12 @@ import {
   Pagination,
   Select,
   Table,
+  Upload,
+  Popconfirm,
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { v4 as uuidv4 } from "uuid";
+import { UploadOutlined } from "@ant-design/icons";
 
 type ProductStatus = "active" | "inactive";
 
@@ -27,7 +30,7 @@ type ProductRow = {
 export default function Products() {
   const [rows, setRows] = useState<ProductRow[]>([]);
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<ProductStatus | "">("");
+  const [statusFilter, setStatusFilter] = useState<ProductStatus | "all">("all");
   const [page, setPage] = useState(1);
   const pageSize = 5;
 
@@ -41,7 +44,9 @@ export default function Products() {
           ? (r.name + r.code).toLowerCase().includes(search.toLowerCase())
           : true
       )
-      .filter((r) => (statusFilter ? r.status === statusFilter : true));
+      .filter((r) =>
+        statusFilter === "all" ? true : r.status === statusFilter
+      );
   }, [rows, search, statusFilter]);
 
   const paged = useMemo(() => {
@@ -83,9 +88,14 @@ export default function Products() {
           <Button size="small" type="primary" onClick={() => onEdit(record)}>
             Sửa
           </Button>
-          <Button size="small" danger onClick={() => onDelete(record.id)}>
-            Xóa
-          </Button>
+          <Popconfirm
+            title="Xóa sản phẩm này?"
+            onConfirm={() => onDelete(record.id)}
+          >
+            <Button size="small" danger>
+              Xóa
+            </Button>
+          </Popconfirm>
         </div>
       ),
     },
@@ -115,21 +125,20 @@ export default function Products() {
   }
 
   function onSubmit(values: ProductFormValues) {
-    const imageUrl =
-      typeof values.image === "string" ? values.image : values.image || "";
     const next: ProductRow = {
       id: editing?.id ?? uuidv4(),
       code: values.code,
       name: values.name,
       category: values.category,
       price: Number(values.price) || 0,
-      image: imageUrl,
+      image: values.image || "",
       status: values.status,
     };
     setRows((prev) => {
       if (editing) return prev.map((r) => (r.id === editing.id ? next : r));
       return [...prev, next];
     });
+    setPage(1);
     setOpen(false);
   }
 
@@ -146,9 +155,8 @@ export default function Products() {
         <Select
           placeholder="Trạng thái"
           className="min-w-40"
-          allowClear
-          value={statusFilter || undefined}
-          onChange={(v) => setStatusFilter((v as ProductStatus) || "")}
+          value={statusFilter}
+          onChange={(v) => setStatusFilter(v as ProductStatus | "all")}
           options={[
             { value: "all", label: "Tất cả" },
             { value: "active", label: "Hoạt động" },
@@ -189,7 +197,11 @@ export default function Products() {
         <Form
           layout="vertical"
           onFinish={onSubmit}
-          initialValues={editing ?? { status: "active" }}
+          initialValues={
+            editing
+              ? { ...editing, price: String(editing.price) }
+              : { status: "active" }
+          }
         >
           <Form.Item
             name="code"
@@ -226,9 +238,28 @@ export default function Products() {
           >
             <Input type="number" min={0} />
           </Form.Item>
-          <Form.Item name="image" label="Ảnh (URL)">
-            <Input type="file" placeholder="Dán URL ảnh" />
+
+          {/* Upload ảnh */}
+          <Form.Item name="image" label="Ảnh">
+            <Upload
+              listType="picture"
+              maxCount={1}
+              beforeUpload={(file) => {
+                const url = URL.createObjectURL(file);
+                // gán giá trị vào form
+                (document.querySelector(
+                  "form"
+                ) as any).__INTERNAL_FORM_INSTANCE.setFieldValue(
+                  "image",
+                  url
+                );
+                return false; // ngăn upload thật
+              }}
+            >
+              <Button icon={<UploadOutlined />}>Chọn ảnh</Button>
+            </Upload>
           </Form.Item>
+
           <Form.Item
             name="status"
             label="Trạng thái"
